@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Suivi du cycle menstruel</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --rose: #d63a7a;
+      --rose-light: #f07ba7;
+      --back: #fdf6fa;
+      --box: #fff;
+      --shadow: 0 2px 10px #f07ba720;
+      --text: #444;
+      --box2: #fae4f0;
+    }
+    body {
+      font-family: Arial, sans-serif;
+      padding: 2em;
+      background-color: var(--back);
+      color: var(--text);
+      max-width: 500px;
+      margin: auto;
+      transition: background 0.3s, color 0.3s;
+    }
+    h1, h2 {
+      color: var(--rose);
+      text-align: center;
+    }
+    form, #result, .export-import, .average-box {
+      background: var(--box);
+      border-radius: 10px;
+      padding: 1em;
+      box-shadow: var(--shadow);
+      margin-bottom: 1em;
+    }
+    label {
+      display: block;
+      margin: 0.5em 0 0.2em 0;
+      color: var(--rose);
+      font-weight: bold;
+    }
+    input[type="date"], input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 0.4em;
+      margin-bottom: 0.8em;
+      border: 1px solid #e4c2d2;
+      border-radius: 5px;
+      box-sizing: border-box;
+    }
+    button, .toggle-theme {
+      background: var(--rose-light);
+      color: white;
+      border: none;
+      padding: 0.6em 1.2em;
+      border-radius: 5px;
+      font-size: 1em;
+      cursor: pointer;
+      margin-top: 0.5em;
+      transition: background 0.2s;
+      margin-right: 0.5em;
+    }
+    button:hover, .toggle-theme:hover {
+      background: var(--rose);
+    }
+    .toggle-theme {
+      float: right;
+      margin-top: 0;
+    }
+    #result {
+      text-align: center;
+    }
+    ul#history {
+      list-style: none;
+      padding: 0;
+    }
+    ul#history li {
+      background: var(--box2);
+      margin-bottom: 0.5em;
+      padding: 0.7em;
+      border-radius: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.98em;
+      flex-wrap: wrap;
+    }
+    .btns {
+      display: flex;
+      gap: 0.2em;
+    }
+    .delete-btn, .edit-btn, .save-btn, .cancel-btn {
+      background: #fff;
+      color: var(--rose);
+      border: 1px solid var(--rose);
+      border-radius: 5px;
+      padding: 0.2em 0.8em;
+      font-size: 0.9em;
+      cursor: pointer;
+      margin-left: 0.3em;
+      margin-right: 0.1em;
+      transition: background 0.2s, color 0.2s;
+    }
+    .delete-btn:hover, .edit-btn:hover, .save-btn:hover, .cancel-btn:hover {
+      background: var(--rose);
+      color: #fff;
+    }
+    .note-input {
+      width: 95%;
+      margin-top: 0.2em;
+    }
+    .note-text {
+      color: #555;
+      margin-top: 0.2em;
+      font-style: italic;
+      font-size: 0.97em;
+      word-break: break-word;
+    }
+    .average-box {
+      margin-bottom: 1em;
+      text-align: center;
+      background: #fffbe8;
+      color: #b58e00;
+      border: 1px solid #ffeeba;
+      font-size: 1.07em;
+    }
+    .export-import {
+      text-align: center;
+      padding: 0.4em 1em 0.7em 1em;
+    }
+    .export-import input[type="file"] {
+      display: none;
+    }
+    #graph-container {
+      background: var(--box);
+      border-radius: 10px;
+      padding: 1em;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5em;
+    }
+    .info {
+      font-size: 0.95em;
+      color: #666;
+      margin-bottom: 0.7em;
+      text-align: center;
+    }
+    @media (max-width: 500px) {
+      body { padding: 0.5em; }
+      #result, form, .average-box, .export-import, #graph-container { padding: 0.6em; }
+      .toggle-theme { float: none; display: block; margin: 0 auto 1em auto; }
+    }
+    /* MODE SOMBRE */
+    body.dark {
+      background: #18141e;
+      color: #f6e6f5;
+    }
+    body.dark form,
+    body.dark #result,
+    body.dark .export-import,
+    body.dark .average-box,
+    body.dark #graph-container {
+      background: #261c2c;
+      color: #f6e6f5;
+      box-shadow: 0 2px 10px #0003;
+    }
+    body.dark ul#history li {
+      background: #2e2033;
+    }
+    body.dark .delete-btn,
+    body.dark .edit-btn,
+    body.dark .save-btn,
+    body.dark .cancel-btn {
+      background: #261c2c;
+      color: #f07ba7;
+      border: 1px solid #f07ba7;
+    }
+    body.dark .delete-btn:hover,
+    body.dark .edit-btn:hover,
+    body.dark .save-btn:hover,
+    body.dark .cancel-btn:hover {
+      background: #f07ba7;
+      color: #fff;
+    }
+    body.dark .average-box {
+      background: #282200;
+      color: #ffd700;
+      border: 1px solid #ffd70077;
+    }
+  </style>
+</head>
+<body>
+  <button class="toggle-theme" onclick="toggleTheme()">🌙/☀️</button>
+  <h1>Suivi du cycle menstruel</h1>
+  <div class="info">
+    Cette application garde vos données localement, sur votre appareil.
+  </div>
+  <form id="cycleForm" autocomplete="off">
+    <label for="startDate">Date de début des règles :</label>
+    <input type="date" id="startDate" required>
+    <label for="cycleLength">Durée moyenne du cycle (jours) :</label>
+    <input type="number" id="cycleLength" min="20" max="40" value="28" required>
+    <label for="note">Note (facultatif, symptômes, humeur...)</label>
+    <input type="text" id="note" maxlength="80" placeholder="ex : Fatigue, maux de tête…">
+    <button type="submit">Enregistrer</button>
+  </form>
+  <div class="average-box" id="avgBox">
+    Durée moyenne calculée : <b id="avg"></b> jours
+  </div>
+  <div id="result"></div>
+  <div id="graph-container">
+    <h2>Graphique des cycles</h2>
+    <canvas id="cycleChart" width="400" height="180"></canvas>
+  </div>
+  <h2>Historique</h2>
+  <ul id="history"></ul>
+  <div class="export-import">
+    <button onclick="exportHistory()">Exporter</button>
+    <label for="importHist" style="cursor:pointer;">
+      <button>Importer</button>
+      <input type="file" id="importHist" accept=".json" onchange="importHistory(event)">
+    </label>
+  </div>
+  <script>
+    // Gestion du thème
+    function toggleTheme() {
+      document.body.classList.toggle('dark');
+      localStorage.setItem('cycle-theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+    }
+    if(localStorage.getItem('cycle-theme') === 'dark') document.body.classList.add('dark');
+
+    // Calcul des cycles
+    function predictNextPeriod(startDate, cycleLength) {
+      const d = new Date(startDate);
+      d.setDate(d.getDate() + Number(cycleLength));
+      return d;
+    }
+    function predictFertileWindow(startDate, cycleLength) {
+      const nextPeriod = predictNextPeriod(startDate, cycleLength);
+      const fertileStart = new Date(nextPeriod);
+      fertileStart.setDate(nextPeriod.getDate() - 16);
+      const fertileEnd = new Date(nextPeriod);
+      fertileEnd.setDate(nextPeriod.getDate() - 12);
+      return { fertileStart, fertileEnd };
+    }
+
+    // Historique
+    function saveToHistory(startDate, cycleLength, note) {
+      let history = JSON.parse(localStorage.getItem('history')) || [];
+      history.unshift({ startDate, cycleLength, note: note || "" });
+      history = history.slice(0, 24); // max 24 entrées
+      localStorage.setItem('history', JSON.stringify(history));
+    }
+
+    function deleteFromHistory(index) {
+      let history = JSON.parse(localStorage.getItem('history')) || [];
+      history.splice(index, 1);
+      localStorage.setItem('history', JSON.stringify(history));
+      renderHistory();
+      renderAverage();
+      renderChart();
+    }
+
+    function editHistory(index) {
+      let history = JSON.parse(localStorage.getItem('history')) || [];
+      const li = document.querySelectorAll('#history li')[index];
+      const entry = history[index];
+      li.innerHTML = `
+        <form onsubmit="saveEdit(${index});return false;">
+          <input type="date" class="edit-date" value="${entry.startDate}" required>
+          <input type="number" class="edit-cycle" min="20" max="40" value="${entry.cycleLength}" required>
+          <input type="text" class="edit-note" maxlength="80" value="${entry.note ? entry.note.replace(/"/g, '&quot;') : ''}">
+          <div class="btns">
+            <button class="save-btn" type="submit">💾</button>
+            <button class="cancel-btn" type="button" onclick="renderHistory()">✖️</button>
+          </div>
+        </form>
+      `;
+    }
+    function saveEdit(index) {
+      let history = JSON.parse(localStorage.getItem('history')) || [];
+      const li = document.querySelectorAll('#history li')[index];
+      const newDate = li.querySelector('.edit-date').value;
+      const newCycle = li.querySelector('.edit-cycle').value;
+      const newNote = li.querySelector('.edit-note').value;
+      history[index] = { startDate: newDate, cycleLength: Number(newCycle), note: newNote };
+      localStorage.setItem('history', JSON.stringify(history));
+      renderHistory();
+      renderAverage();
+      renderChart();
+    }
+
+    function renderHistory() {
+      let history = JSON.parse(localStorage.getItem('history')) || [];
+      const list = document.getElementById('history');
+      list.innerHTML = '';
+      if (history.length === 0) {
+        list.innerHTML = "<li>Aucun cycle enregistré.</li>";
+        return;
+      }
+      history.forEach((entry, idx) => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span>
+            Début : <b>${entry.startDate}</b> | Durée : <b>${entry.cycleLength}j</b>
+            ${entry.note ? `<div class="note-text">Note : ${entry.note}</div>` : ""}
+          </span>
+          <div class="btns">
+            <button class="edit-btn" title="Modifier" onclick="editHistory(${idx})">✏️</button>
+            <button class="delete-btn" title="Supprimer" onclick="deleteFromHistory(${idx})">🗑</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    // Export/Import
+    function exportHistory() {
+      let history = localStorage.getItem('history') || "[]";
+      const blob = new Blob([history], {type: "application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = "cycle_historique.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function importHistory(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data)) {
+            localStorage.setItem('history', JSON.stringify(data));
+            renderHistory();
+            renderAverage();
+            renderChart();
+            alert("Historique importé !");
+          } else {
+            alert("Fichier invalide.");
+          }
+        } catch {
+          alert("Fichier invalide.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Moyenne automatique
+    function renderAverage() {
+      let history = JSON.parse(localStorage.getItem('history')) || [];
+      if (history.length === 0) {
+        document.getElementById('avg').textContent = "-";
+        return;
+      }
+      const sum = history.reduce((acc, c) => acc + Number(c.cycleLength), 0);
+      const avg = (sum / history.length).toFixed(1);
+      document.getElementById('avg').textContent = avg;
+    }
+
+    // Chart.js
+    let chart = null;
+    function renderChart() {
+      let history = JSON.parse(localStorage.getItem('history')) || [];
+      const ctx = document.getElementById('cycleChart').getContext('2d');
+      if(chart) chart.destroy();
+      if(history.length === 0) return;
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: history.map(e=>e.startDate).reverse(),
+          datasets: [{
+            label: 'Durée du cycle (jours)',
+            data: history.map(e=>e.cycleLength).reverse(),
+            backgroundColor: 'rgba(240, 123, 167, 0.3)',
+            borderColor: '#d63a7a',
+            borderWidth: 2,
+            tension: 0.2
+          }]
+        },
+        options: {
+          scales: {
+            y: { beginAtZero: false, min: 20, max: 40 }
+          },
+          plugins: { legend: { display: false } },
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    // Formulaire principal
+    document.getElementById('cycleForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const startDate = document.getElementById('startDate').value;
+      const cycleLength = document.getElementById('cycleLength').value;
+      const note = document.getElementById('note').value;
+      if (!startDate || !cycleLength) return;
+      saveToHistory(startDate, cycleLength, note);
+      renderHistory();
+      renderAverage();
+      renderChart();
+      const nextPeriod = predictNextPeriod(startDate, cycleLength);
+      const { fertileStart, fertileEnd } = predictFertileWindow(startDate, cycleLength);
+      document.getElementById('result').innerHTML = `
+        <p>Prochaine période prévue : <b>${nextPeriod.toLocaleDateString()}</b></p>
+        <p>Fenêtre fertile estimée : <b>${fertileStart.toLocaleDateString()} - ${fertileEnd.toLocaleDateString()}</b></p>
+      `;
+      document.getElementById('cycleForm').reset();
+      document.getElementById('result').scrollIntoView({behavior: 'smooth'});
+    });
+
+    // Fonctions globales pour édition/suppression
+    window.deleteFromHistory = deleteFromHistory;
+    window.editHistory = editHistory;
+    window.saveEdit = saveEdit;
+
+    // Initialisation
+    renderHistory();
+    renderAverage();
+    renderChart();
+
+    // Réaffichage du chart si resize ou theme change
+    window.addEventListener('resize', renderChart);
+    document.querySelector('.toggle-theme').addEventListener('click', renderChart);
+  </script>
+</body>
+</html>
